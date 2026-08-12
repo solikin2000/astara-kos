@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASTARA KOS - Sistem Manajemen Kos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS (xlsx) for Excel Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        #auth-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: #f8fafc;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .hidden-auth {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-800 flex flex-col md:flex-row overflow-hidden">
+
+    <div id="auth-overlay">
+        <div class="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md border border-slate-100 flex flex-col items-center">
+            <div class="bg-brand-500 text-white p-4 rounded-2xl shadow-lg mb-6">
+                <i class="fa-solid fa-building-user text-4xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">ASTARA KOS</h2>
+            <p class="text-slate-500 text-sm mb-8 text-center">Silakan masukkan password untuk mengakses sistem manajemen kos.</p>
+            
+            <form id="login-form" class="w-full space-y-4" onsubmit="handleLogin(event)">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-2">Password Akses</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
+                            <i class="fa-solid fa-lock text-slate-400"></i>
+                        </div>
+                        <input type="password" id="app-password" required placeholder="Masukkan password" class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all">
+                    </div>
+                    <p id="login-error" class="text-rose-500 text-xs mt-2 hidden">Password salah. Silakan coba lagi.</p>
+                </div>
+                <button type="submit" id="login-btn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 rounded-xl shadow-sm transition-all flex justify-center items-center space-x-2">
+                    <span>Masuk Aplikasi</span>
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                </button>
+                <div class="text-center mt-4 pt-4 border-t border-slate-100">
+                    <p class="text-xs text-slate-400"><i class="fa-solid fa-cloud mr-1"></i> Mode Online Aktif - Data tersimpan di Cloud</p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shadow-xl z-20">
+        <div>
+            <div class="p-5 flex items-center space-x-3 border-b border-slate-800">
+                <div class="bg-brand-500 text-white p-2.5 rounded-xl shadow-lg flex items-center justify-center">
+                    <i class="fa-solid fa-building-user text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-wider text-white">ASTARA KOS</h1>
+                    <p class="text-xs text-slate-400">Manajemen Keluar Masuk</p>
+                </div>
+            </div>
+            <nav class="p-4 space-y-1.5">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-brand-600 text-white shadow-md">
+                    <i class="fa-solid fa-chart-pie w-5"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button onclick="switchTab('kamar')" id="nav-kamar" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <i class="fa-solid fa-door-open w-5"></i>
+                    <span>Data Kamar</span>
+                </button>
+                <button onclick="switchTab('penghuni')" id="nav-penghuni" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <i class="fa-solid fa-users w-5"></i>
+                    <span>Penghuni & Keluar Masuk</span>
+                </button>
+                <button onclick="switchTab('pembayaran')" id="nav-pembayaran" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <i class="fa-solid fa-wallet w-5"></i>
+                    <span>Pembayaran</span>
+                </button>
+                <button onclick="switchTab('petunjuk')" id="nav-petunjuk" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <i class="fa-solid fa-circle-question w-5"></i>
+                    <span>Petunjuk Penggunaan</span>
+                </button>
+            </nav>
+        </div>
+        <div class="p-4 border-t border-slate-800 text-xs text-slate-500 text-center">
+            &copy; 2026 ASTARA KOS System v1.0
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-full overflow-y-auto">
+        <!-- Top Navbar -->
+        <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shadow-sm">
+            <div class="flex items-center space-x-3">
+                <h2 id="current-page-title" class="text-xl font-bold text-slate-800">Dashboard Utama</h2>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition flex items-center space-x-2">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Export Excel</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Content Container -->
+        <div class="p-6 flex-1">
+            
+            <!-- TAB 1: DASHBOARD -->
+            <div id="tab-dashboard" class="tab-content active space-y-6">
+                <!-- Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                        <div class="p-4 bg-brand-50 text-brand-600 rounded-xl text-2xl">
+                            <i class="fa-solid fa-door-closed"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Kamar</p>
+                            <h3 id="stat-total-kamar" class="text-2xl font-bold text-slate-800">0</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                        <div class="p-4 bg-emerald-50 text-emerald-600 rounded-xl text-2xl">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kamar Terisi</p>
+                            <h3 id="stat-kamar-terisi" class="text-2xl font-bold text-slate-800">0</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                        <div class="p-4 bg-amber-50 text-amber-600 rounded-xl text-2xl">
+                            <i class="fa-solid fa-door-open"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kamar Kosong</p>
+                            <h3 id="stat-kamar-kosong" class="text-2xl font-bold text-slate-800">0</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                        <div class="p-4 bg-blue-50 text-blue-600 rounded-xl text-2xl">
+                            <i class="fa-solid fa-rupiah-sign"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Pendapatan</p>
+                            <h3 id="stat-total-pendapatan" class="text-xl font-bold text-slate-800">Rp 0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard Quick Action / List for Pending Balance (Pelunasan Kurang Bayar) -->
+                <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-6 shadow-sm space-y-4">
+                    <div class="flex justify-between items-center flex-wrap gap-2">
+                        <div class="flex items-center space-x-3">
+                            <div class="bg-amber-500 text-white p-3 rounded-xl shadow">
+                                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-amber-900">Daftar Pelunasan Kurang Bayar</h3>
+                                <p class="text-xs text-amber-700">Penghuni yang masih memiliki sisa tagihan DP dan belum lunas.</p>
+                            </div>
+                        </div>
+                        <button onclick="switchTab('pembayaran')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-4 py-2 rounded-xl font-semibold transition shadow-sm flex items-center space-x-2">
+                            <span>Kelola di Menu Pembayaran</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                    <div class="bg-white rounded-xl border border-amber-100 overflow-hidden shadow-sm">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-amber-50/50 border-b border-amber-100 text-xs font-bold text-amber-900 uppercase tracking-wider">
+                                        <th class="p-3.5">Nama Penghuni</th>
+                                        <th class="p-3.5">Kamar</th>
+                                        <th class="p-3.5">Total Tagihan</th>
+                                        <th class="p-3.5">Kurang Bayar</th>
+                                        <th class="p-3.5 text-center">Aksi Pelunasan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-pending-payment-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Room Status Grid -->
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-slate-800">Status Ketersediaan Kamar</h3>
+                        <div class="flex items-center space-x-4 text-xs font-medium">
+                            <span class="flex items-center space-x-1"><span class="w-3 h-3 bg-emerald-500 rounded-full inline-block"></span><span>Tersedia</span></span>
+                            <span class="flex items-center space-x-1"><span class="w-3 h-3 bg-rose-500 rounded-full inline-block"></span><span>Terisi</span></span>
+                        </div>
+                    </div>
+                    <div id="dashboard-room-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                        <!-- Dynamically populated room status cards -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: DATA KAMAR -->
+            <div id="tab-kamar" class="tab-content space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
+                    <h3 class="text-lg font-bold text-slate-800">Pengaturan Data Kamar</h3>
+                    <button onclick="openModalKamar()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm px-4 py-2.5 rounded-xl font-medium shadow-sm transition flex items-center space-x-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah Kamar</span>
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="p-4">Nomor Kamar</th>
+                                    <th class="p-4">Tipe / Fasilitas</th>
+                                    <th class="p-4">Harga Sewa / Bulan</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-kamar-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Dynamically populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: PENGHUNI (KELUAR MASUK) -->
+            <div id="tab-penghuni" class="tab-content space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <h3 class="text-lg font-bold text-slate-800">Data Penghuni & Keluar Masuk Kamar</h3>
+                    <div class="flex flex-col sm:flex-row items-center space-y-3 sm:space-y-0 sm:space-x-3 w-full md:w-auto">
+                        <!-- Kotak Pencarian Penghuni -->
+                        <div class="relative w-full sm:w-64">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <i class="fa-solid fa-search text-slate-400"></i>
+                            </div>
+                            <input type="text" id="search-penghuni" oninput="renderPenghuni()" class="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm" placeholder="Cari nama, kamar, KTP...">
+                        </div>
+                        <button onclick="openModalPenghuni()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>Tambah Penghuni</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="p-4">Kamar</th>
+                                    <th class="p-4">Nama Lengkap</th>
+                                    <th class="p-4">No. KTP / HP</th>
+                                    <th class="p-4">Kontak Orang Tua / Wali</th>
+                                    <th class="p-4">Durasi & Diskon</th>
+                                    <th class="p-4">Masuk / Keluar</th>
+                                    <th class="p-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-penghuni-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Dynamically populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: PEMBAYARAN -->
+            <div id="tab-pembayaran" class="tab-content space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <h3 class="text-lg font-bold text-slate-800">Riwayat & Pencatatan Pembayaran</h3>
+                    <div class="flex flex-col sm:flex-row items-center space-y-3 sm:space-y-0 sm:space-x-3 w-full md:w-auto">
+                        <!-- Kotak Pencarian Pembayaran -->
+                        <div class="relative w-full sm:w-64">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <i class="fa-solid fa-search text-slate-400"></i>
+                            </div>
+                            <input type="text" id="search-pembayaran" oninput="renderPembayaran()" class="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm" placeholder="Cari nama, kamar, status...">
+                        </div>
+                        <button onclick="openModalBayar()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-cash-register"></i>
+                            <span>Catat Pembayaran</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="p-4">Tanggal Bayar</th>
+                                    <th class="p-4">Nama Penghuni</th>
+                                    <th class="p-4">Kamar</th>
+                                    <th class="p-4">Jenis Bayar</th>
+                                    <th class="p-4">Jumlah Bayar</th>
+                                    <th class="p-4">Kurang Bayar</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-pembayaran-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Dynamically populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: PETUNJUK PENGGUNAAN -->
+            <div id="tab-petunjuk" class="tab-content space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-6 max-w-4xl mx-auto">
+                    <div class="border-b border-slate-100 pb-4">
+                        <h3 class="text-xl font-bold text-slate-800"><i class="fa-solid fa-book text-brand-600 mr-2"></i> Petunjuk Penggunaan Aplikasi ASTARA KOS</h3>
+                        <p class="text-sm text-slate-500 mt-1">Panduan lengkap langkah demi langkah pengoperasian aplikasi manajemen keluar masuk kos.</p>
+                    </div>
+
+                    <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                        <div class="bg-brand-50 p-4 rounded-xl border border-brand-100">
+                            <h4 class="font-bold text-brand-900 mb-1"><i class="fa-solid fa-circle-info mr-1"></i> Informasi Ketentuan Diskon Sewa & Pembayaran</h4>
+                            <p class="text-brand-800 text-xs">Aplikasi mendukung opsi diskon (Pakai / Tanpa Diskon) dengan ketentuan:</p>
+                            <ul class="list-disc pl-5 mt-2 space-y-1 text-brand-800 text-xs">
+                                <li><strong>Sewa 3 Bulan:</strong> Diskon total Rp 100.000.</li>
+                                <li><strong>Sewa 6 Bulan:</strong> Diskon total Rp 200.000.</li>
+                                <li><strong>Sewa 12 Bulan:</strong> Diskon total Rp 600.000.</li>
+                                <li><strong>Jenis Pembayaran:</strong> Bisa Bayar Penuh atau Bayar DP (Uang Muka), dengan pencatatan Sisa Kurang Bayar dan Status Lunas/Belum Lunas otomatis.</li>
+                            </ul>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h5 class="font-bold text-slate-800 text-base">1. Menu Dashboard</h5>
+                            <p>Menampilkan rekapitulasi data total kamar, kamar terisi, kamar kosong, total pendapatan, serta peta visual status setiap kamar secara real-time.</p>
+                        </div>
+                        
+                        <div class="space-y-2 bg-blue-50/50 p-3 rounded-lg border border-blue-100">
+                            <h5 class="font-bold text-blue-900 text-base"><i class="fa-solid fa-filter text-blue-600 mr-1"></i> Fitur Pencarian (Filter)</h5>
+                            <p class="text-blue-800">Pada menu Penghuni dan Pembayaran, Anda dapat menggunakan kotak pencarian di bagian atas tabel untuk memfilter data secara cepat. Cukup ketikkan nama, kamar, atau status, dan tabel akan otomatis menampilkan data yang sesuai.</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h5 class="font-bold text-slate-800 text-base">2. Menu Data Kamar</h5>
+                            <p>Digunakan untuk mengelola kamar kos. Anda dapat menambah kamar baru, mengubah tipe/fasilitas, dan menentukan harga sewa bulanan.</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h5 class="font-bold text-slate-800 text-base">3. Menu Penghuni & Keluar Masuk</h5>
+                            <p>Digunakan untuk mencatat penyewa masuk lengkap dengan durasi sewa, pilihan pakai/tanpa diskon, serta tanggal keluar otomatis.</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h5 class="font-bold text-slate-800 text-base">4. Menu Pembayaran</h5>
+                            <p>Mencatat transaksi pembayaran sewa (DP atau Penuh), memantau sisa kurang bayar, dan status pelunasan.</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h5 class="font-bold text-slate-800 text-base">5. Tombol Export Excel</h5>
+                            <p>Unduh seluruh data laporan ke format Excel (.xlsx) dengan menekan tombol hijau di sudut kanan atas.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- MODAL KAMAR -->
+    <div id="modal-kamar" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                <h3 id="modal-kamar-title" class="font-bold text-slate-800">Tambah Data Kamar</h3>
+                <button onclick="closeModalKamar()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-kamar" onsubmit="saveKamar(event)" class="p-6 space-y-4">
+                <input type="hidden" id="kamar-id">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor Kamar</label>
+                    <input type="text" id="kamar-nomor" required placeholder="Contoh: 101" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tipe / Fasilitas</label>
+                    <input type="text" id="kamar-tipe" required placeholder="Contoh: Deluxe (AC, Kasur, Lemari, KM Dalam)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Harga Sewa per Bulan (Rp)</label>
+                    <input type="number" id="kamar-harga" required placeholder="Contoh: 1200000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModalKamar()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm">Simpan Kamar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PENGHUNI -->
+    <div id="modal-penghuni" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
+                <h3 id="modal-penghuni-title" class="font-bold text-slate-800">Tambah Penghuni Masuk</h3>
+                <button onclick="closeModalPenghuni()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-penghuni" onsubmit="savePenghuni(event)" class="p-6 space-y-4 overflow-y-auto flex-1">
+                <input type="hidden" id="penghuni-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Lengkap</label>
+                        <input type="text" id="penghuni-nama" required placeholder="Nama lengkap penyewa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor KTP</label>
+                        <input type="text" id="penghuni-ktp" required placeholder="Nomor KTP penyewa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor HP / WA</label>
+                        <input type="text" id="penghuni-hp" required placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kontak Orang Tua / Wali</label>
+                        <input type="text" id="penghuni-wali" required placeholder="Nama & No HP Orang Tua/Wali" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pilih Kamar</label>
+                        <select id="penghuni-kamar" onchange="calculateDiscountPreview()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Durasi Sewa</label>
+                        <select id="penghuni-durasi" onchange="calculateDiscountPreview()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="1">1 Bulan</option>
+                            <option value="2">2 Bulan</option>
+                            <option value="3">3 Bulan (Diskon Rp 100rb)</option>
+                            <option value="6">6 Bulan (Diskon Rp 200rb)</option>
+                            <option value="12">12 Bulan (Diskon Rp 600rb)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Opsi Diskon</label>
+                        <select id="penghuni-opsi-diskon" onchange="calculateDiscountPreview()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="pakai">Pakai Diskon</option>
+                            <option value="tanpa">Tanpa Diskon</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tanggal Masuk</label>
+                        <input type="date" id="penghuni-tgl-masuk" onchange="updateRencanaKeluar()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tanggal Keluar (Rencana)</label>
+                        <input type="date" id="penghuni-tgl-keluar" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+                <div id="discount-preview-box" class="bg-slate-50 p-3 rounded-xl text-xs text-slate-600 border border-slate-200">
+                    Kalkulasi diskon akan muncul di sini...
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModalPenghuni()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm">Simpan Penghuni</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PEMBAYARAN -->
+    <div id="modal-bayar" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
+                <h3 class="font-bold text-slate-800">Catat Pembayaran Sewa</h3>
+                <button onclick="closeModalBayar()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-bayar" onsubmit="savePembayaran(event)" class="p-6 space-y-4 overflow-y-auto flex-1">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pilih Penghuni</label>
+                    <select id="bayar-penghuni" onchange="autoFillPaymentDetails()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tanggal Bayar</label>
+                        <input type="date" id="bayar-tanggal" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Jenis Pembayaran</label>
+                        <select id="bayar-jenis" onchange="toggleBayarJenis()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="Penuh">Bayar Penuh (Lunas)</option>
+                            <option value="DP">Bayar DP / Uang Muka</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Total Tagihan Bersih (Rp)</label>
+                        <input type="number" id="bayar-total-tagihan" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm text-slate-600 cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Jumlah Disetor Saat Ini (Rp)</label>
+                        <input type="number" id="bayar-jumlah" oninput="calculateRemainingPayment()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kurang Bayar (Rp)</label>
+                        <input type="number" id="bayar-kurang" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm text-rose-600 font-bold cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Pelunasan</label>
+                        <input type="text" id="bayar-status-lunas" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm font-bold cursor-not-allowed">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Metode Pembayaran</label>
+                    <select id="bayar-metode" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="Transfer Bank">Transfer Bank (BCA/Mandiri/BNI)</option>
+                        <option value="Tunai">Tunai / Cash</option>
+                        <option value="E-Wallet">E-Wallet (GoPay/OVO/Dana)</option>
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModalBayar()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm">Simpan Pembayaran</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Environment variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'astara-kos-default-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            // Provide a mock fallback config for local preview without errors
+            apiKey: "mock-key", authDomain: "mock.firebaseapp.com", projectId: "mock-project", storageBucket: "mock.appspot.com", messagingSenderId: "mock-id", appId: "mock-appid"
+        };
+        const authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth, userId;
+        let isOnline = false;
+
+        // The default password for the app
+        const APP_PASSWORD = "admin"; // You can change this to any password
+
+        // Initialize Firebase if we have a real config
+        if (firebaseConfig.projectId !== "mock-project") {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                isOnline = true;
+            } catch (e) {
+                console.warn("Firebase initialization failed, falling back to local storage.", e);
+            }
+        }
+
+        window.dbRef = null; // Store reference to main document
+
+        // Expose handleLogin to window for the HTML form
+        window.handleLogin = async function(e) {
+            e.preventDefault();
+            const passInput = document.getElementById('app-password').value;
+            const errorMsg = document.getElementById('login-error');
+            const btn = document.getElementById('login-btn');
+            
+            if (passInput === APP_PASSWORD) {
+                errorMsg.classList.add('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Menginisialisasi Sistem...';
+                btn.disabled = true;
+                
+                await initApp();
+                
+                document.getElementById('auth-overlay').classList.add('hidden-auth');
+            } else {
+                errorMsg.classList.remove('hidden');
+                errorMsg.innerText = "Password salah. Silakan coba lagi.";
+            }
+        };
+
+        // Initialize app data after successful login
+        async function initApp() {
+            if (isOnline && auth) {
+                try {
+                    // 1. Authenticate first (Mandatory)
+                    if (authToken) {
+                        try {
+                            await signInWithCustomToken(auth, authToken);
+                        } catch (tokenError) {
+                            console.warn("Custom token invalid or expired, falling back to anonymous auth", tokenError);
+                            await signInAnonymously(auth);
+                        }
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    userId = auth.currentUser.uid;
+                    
+                    // 2. Setup Firestore path (Mandatory Rule 1)
+                    const dataDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'kos_data', 'main_state');
+                    window.dbRef = dataDocRef;
+
+                    // 3. Listen for real-time changes
+                    onSnapshot(dataDocRef, (docSnap) => {
+                        if (docSnap.exists()) {
+                            window.state = docSnap.data();
+                            window.renderAll();
+                        } else {
+                            // First time setup: upload default state
+                            setDoc(dataDocRef, window.state).catch(e => console.error("Error creating initial state:", e));
+                        }
+                    }, (error) => {
+                        console.error("Error listening to Firestore:", error);
+                        // Fallback to local storage if Firestore listener fails
+                        window.loadStorage();
+                        window.renderAll();
+                    });
+
+                } catch (error) {
+                    console.error("Authentication or Firestore setup failed:", error);
+                    window.loadStorage();
+                    window.renderAll();
+                }
+            } else {
+                // Offline mode / Local storage fallback
+                window.loadStorage();
+                window.renderAll();
+            }
+        }
+    </script>
+
+    <!-- Application JavaScript -->
+    <script>
+        window.state = {
+            kamar: [
+                { id: '1', nomor: '101', tipe: 'Standard (Kasur, Kipas Angin)', harga: 800000, status: 'Terisi' },
+                { id: '2', nomor: '102', tipe: 'Deluxe (AC, Kasur, Lemari, KM Dalam)', harga: 1300000, status: 'Kosong' },
+                { id: '3', nomor: '103', tipe: 'Deluxe (AC, Kasur, Lemari, KM Dalam)', harga: 1300000, status: 'Terisi' },
+                { id: '4', nomor: '201', tipe: 'VIP (AC, TV, Kasur, Lemari, KM Dalam, Balkon)', harga: 1700000, status: 'Kosong' }
+            ],
+            penghuni: [
+                { id: 'p1', nama: 'Budi Santoso', ktp: '3271012345670001', hp: '081234567890', wali: 'Bapak Santoso (081987654321)', kamar: '101', durasi: '3', opsiDiskon: 'pakai', tglMasuk: '2026-01-01', tglKeluar: '2026-04-01' },
+                { id: 'p2', nama: 'Siti Rahma', ktp: '3271098765430002', hp: '085678901234', wali: 'Ibu Rahma (081223344556)', kamar: '103', durasi: '6', opsiDiskon: 'pakai', tglMasuk: '2026-02-01', tglKeluar: '2026-08-01' }
+            ],
+            pembayaran: [
+                { id: 'pay1', tgl: '2026-01-01', penghuniId: 'p1', nama: 'Budi Santoso', kamar: '101', jenis: 'Penuh', totalTagihan: 2300000, jumlah: 2300000, kurang: 0, statusLunas: 'Lunas', metode: 'Transfer Bank' },
+                { id: 'pay2', tgl: '2026-02-01', penghuniId: 'p2', nama: 'Siti Rahma', kamar: '103', jenis: 'DP', totalTagihan: 7600000, jumlah: 3000000, kurang: 4600000, statusLunas: 'Belum Lunas', metode: 'E-Wallet' }
+            ]
+        };
+
+        window.loadStorage = function() {
+            const saved = localStorage.getItem('astara_kos_data_v2');
+            if (saved) {
+                try { window.state = JSON.parse(saved); } catch(e) { console.error(e); }
+            }
+        };
+
+        window.saveStorage = function() {
+            // Always save locally as backup
+            localStorage.setItem('astara_kos_data_v2', JSON.stringify(window.state));
+            
+            // Sync to cloud if online and initialized
+            if (window.dbRef) {
+                // Use a custom event to notify the module script to update Firestore
+                const event = new CustomEvent('sync-to-cloud', { detail: window.state });
+                window.dispatchEvent(event);
+            }
+        };
+
+        // Listen for the sync event from regular script to trigger module script update
+        window.addEventListener('sync-to-cloud', async (e) => {
+            if(window.dbRef && typeof import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js").then === 'function'){
+                 import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js").then(({updateDoc, setDoc}) => {
+                     setDoc(window.dbRef, e.detail).catch(err => console.error("Cloud sync failed:", err));
+                 });
+            }
+        });
+
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('aside nav button').forEach(el => {
+                el.classList.remove('bg-brand-600', 'text-white', 'shadow-md');
+                el.classList.add('hover:bg-slate-800', 'hover:text-white');
+            });
+
+            document.getElementById('tab-' + tabId).classList.add('active');
+            const activeBtn = document.getElementById('nav-' + tabId);
+            activeBtn.classList.add('bg-brand-600', 'text-white', 'shadow-md');
+            activeBtn.classList.remove('hover:bg-slate-800', 'hover:text-white');
+
+            const titles = {
+                'dashboard': 'Dashboard Utama',
+                'kamar': 'Data Kamar Kos',
+                'penghuni': 'Data Penghuni & Keluar Masuk',
+                'pembayaran': 'Data Pembayaran Sewa',
+                'petunjuk': 'Petunjuk Penggunaan Aplikasi'
+            };
+            document.getElementById('current-page-title').innerText = titles[tabId];
+            renderAll();
+        }
+
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num).toLocaleString('id-ID');
+        }
+
+        function calculateTotalWithDiscount(hargaBulanan, durasiBulan, opsiDiskon) {
+            let durasi = parseInt(durasiBulan);
+            let subtotal = hargaBulanan * durasi;
+            let diskonInfo = '';
+            let total = subtotal;
+
+            if (opsiDiskon === 'pakai') {
+                if (durasi === 3) {
+                    let potongan = 100000;
+                    total = subtotal - potongan;
+                    diskonInfo = `Diskon Total Rp 100.000`;
+                } else if (durasi === 6) {
+                    let potongan = 200000;
+                    total = subtotal - potongan;
+                    diskonInfo = `Diskon Total Rp 200.000`;
+                } else if (durasi === 12) {
+                    let potongan = 600000;
+                    total = subtotal - potongan;
+                    diskonInfo = `Diskon Total Rp 600.000`;
+                } else {
+                    diskonInfo = `Tanpa Diskon (Durasi < 3 Bulan)`;
+                }
+            } else {
+                diskonInfo = `Tanpa Diskon (Dipilih Manual)`;
+            }
+            return { subtotal, total, diskonInfo };
+        }
+
+        function renderDashboard() {
+            const totalKamar = state.kamar.length;
+            const kamarTerisi = state.kamar.filter(k => k.status === 'Terisi').length;
+            const kamarKosong = totalKamar - kamarTerisi;
+            const totalPendapatan = state.pembayaran.reduce((acc, curr) => acc + curr.jumlah, 0);
+
+            document.getElementById('stat-total-kamar').innerText = totalKamar;
+            document.getElementById('stat-kamar-terisi').innerText = kamarTerisi;
+            document.getElementById('stat-kamar-kosong').innerText = kamarKosong;
+            document.getElementById('stat-total-pendapatan').innerText = formatRupiah(totalPendapatan);
+
+            // Render Pending Payments (Kurang Bayar) in Dashboard
+            const pendingBody = document.getElementById('dashboard-pending-payment-body');
+            pendingBody.innerHTML = '';
+            
+            const pendingList = state.pembayaran.filter(p => p.kurang > 0 && p.statusLunas !== 'Lunas');
+            if (pendingList.length === 0) {
+                pendingBody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs italic">Semua penghuni lunas! Tidak ada kekurangan pembayaran.</td></tr>`;
+            } else {
+                pendingList.forEach(pay => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-amber-50/30 transition';
+                    tr.innerHTML = `
+                        <td class="p-3.5 font-bold text-slate-800">${pay.nama}</td>
+                        <td class="p-3.5 text-slate-700 font-semibold">Kamar ${pay.kamar}</td>
+                        <td class="p-3.5 text-slate-600">${formatRupiah(pay.totalTagihan)}</td>
+                        <td class="p-3.5 font-bold text-rose-600">${formatRupiah(pay.kurang)}</td>
+                        <td class="p-3.5 text-center">
+                            <button onclick="openModalPelunasan('${pay.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium shadow-sm transition flex items-center space-x-1.5 mx-auto">
+                                <i class="fa-solid fa-check-to-slot"></i>
+                                <span>Lunasi Sekarang</span>
+                            </button>
+                        </td>
+                    `;
+                    pendingBody.appendChild(tr);
+                });
+            }
+
+            const grid = document.getElementById('dashboard-room-grid');
+            grid.innerHTML = '';
+            state.kamar.forEach(k => {
+                const isTerisi = k.status === 'Terisi';
+                const occupant = state.penghuni.find(p => p.kamar === k.nomor);
+                
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${isTerisi ? 'bg-rose-50/50 border-rose-100 text-rose-900' : 'bg-emerald-50/50 border-emerald-100 text-emerald-900'} shadow-sm flex flex-col justify-between`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-bold text-base">Kamar ${k.nomor}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${isTerisi ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${k.status}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-1">${k.tipe}</p>
+                        <p class="text-xs font-semibold text-slate-700 mb-3">${formatRupiah(k.harga)}/bln</p>
+                    </div>
+                    <div class="text-xs pt-2 border-t border-slate-200/60">
+                        ${isTerisi && occupant ? `<span class="font-medium text-slate-800"><i class="fa-solid fa-user mr-1"></i>${occupant.nama}</span>` : '<span class="text-emerald-600 italic">Siap disewakan</span>'}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderKamar() {
+            const tbody = document.getElementById('table-kamar-body');
+            tbody.innerHTML = '';
+            if (state.kamar.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data kamar.</td></tr>`;
+                return;
+            }
+            state.kamar.forEach(k => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800">Kamar ${k.nomor}</td>
+                    <td class="p-4 text-slate-600">${k.tipe}</td>
+                    <td class="p-4 font-semibold text-slate-700">${formatRupiah(k.harga)}</td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${k.status === 'Terisi' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${k.status}</span></td>
+                    <td class="p-4 text-center space-x-2">
+                        <button onclick="editKamar('${k.id}')" class="text-blue-600 hover:text-blue-800 p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deleteKamar('${k.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPenghuni() {
+            const tbody = document.getElementById('table-penghuni-body');
+            
+            // Mengambil nilai filter pencarian
+            const searchInput = document.getElementById('search-penghuni');
+            const filterText = searchInput ? searchInput.value.toLowerCase() : '';
+            
+            tbody.innerHTML = '';
+            
+            // Memfilter data berdasarkan input
+            const filteredPenghuni = state.penghuni.filter(p => {
+                return p.nama.toLowerCase().includes(filterText) ||
+                       p.kamar.toLowerCase().includes(filterText) ||
+                       p.ktp.toLowerCase().includes(filterText) ||
+                       p.hp.toLowerCase().includes(filterText);
+            });
+
+            if (filteredPenghuni.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">Tidak ada data penghuni yang cocok atau belum ada data.</td></tr>`;
+                return;
+            }
+            
+            filteredPenghuni.forEach(p => {
+                const roomObj = state.kamar.find(k => k.nomor === p.kamar);
+                const hargaPerBulan = roomObj ? roomObj.harga : 0;
+                const calc = calculateTotalWithDiscount(hargaPerBulan, p.durasi, p.opsiDiskon);
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800">Kamar ${p.kamar}</td>
+                    <td class="p-4 font-medium text-slate-800">${p.nama}</td>
+                    <td class="p-4 text-slate-600 text-xs">KTP: ${p.ktp}<br>HP: ${p.hp}</td>
+                    <td class="p-4 text-slate-600 text-xs">${p.wali}</td>
+                    <td class="p-4 text-xs">
+                        <span class="font-semibold text-slate-800">${p.durasi} Bulan</span> (${p.opsiDiskon === 'pakai' ? 'Diskon Aktif' : 'Tanpa Diskon'})<br>
+                        <span class="text-brand-700">${calc.diskonInfo}</span><br>
+                        <span class="text-slate-500 font-bold">Total: ${formatRupiah(calc.total)}</span>
+                    </td>
+                    <td class="p-4 text-xs text-slate-600">
+                        Masuk: ${p.tglMasuk}<br>Keluar: ${p.tglKeluar}
+                    </td>
+                    <td class="p-4 text-center space-x-2">
+                        <button onclick="editPenghuni('${p.id}')" class="text-blue-600 hover:text-blue-800 p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deletePenghuni('${p.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-right-from-bracket" title="Proses Keluar"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPembayaran() {
+            const tbody = document.getElementById('table-pembayaran-body');
+            
+            // Mengambil nilai filter pencarian
+            const searchInput = document.getElementById('search-pembayaran');
+            const filterText = searchInput ? searchInput.value.toLowerCase() : '';
+            
+            tbody.innerHTML = '';
+            
+            // Memfilter data berdasarkan input pencarian
+            const filteredPembayaran = state.pembayaran.filter(pay => {
+                return pay.nama.toLowerCase().includes(filterText) ||
+                       pay.kamar.toLowerCase().includes(filterText) ||
+                       pay.statusLunas.toLowerCase().includes(filterText) ||
+                       pay.jenis.toLowerCase().includes(filterText);
+            });
+
+            if (filteredPembayaran.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Tidak ada riwayat pembayaran yang cocok atau belum ada data.</td></tr>`;
+                return;
+            }
+            
+            filteredPembayaran.forEach(pay => {
+                const isLunas = pay.statusLunas === 'Lunas';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 text-slate-600 text-xs">${pay.tgl}</td>
+                    <td class="p-4 font-medium text-slate-800">${pay.nama}</td>
+                    <td class="p-4 font-bold text-slate-800">Kamar ${pay.kamar}</td>
+                    <td class="p-4 text-xs"><span class="px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-700">${pay.jenis}</span></td>
+                    <td class="p-4 font-semibold text-emerald-600">${formatRupiah(pay.jumlah)}</td>
+                    <td class="p-4 font-semibold text-rose-600">${formatRupiah(pay.kurang)}</td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isLunas ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${pay.statusLunas}</span></td>
+                    <td class="p-4 text-center">
+                        <button onclick="deletePembayaran('${pay.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderAll() {
+            renderDashboard();
+            renderKamar();
+            renderPenghuni();
+            renderPembayaran();
+            // Changed state reference to window.state inside saveStorage calls
+            window.saveStorage();
+        }
+
+        // To avoid making this diff extremely long, we need to ensure all functions
+        // refer to `window.state` instead of local `state` variable.
+        // The following functions are updated to use window.state:
+        
+        function renderDashboard() {
+            const totalKamar = window.state.kamar.length;
+            const kamarTerisi = window.state.kamar.filter(k => k.status === 'Terisi').length;
+            const kamarKosong = totalKamar - kamarTerisi;
+            const totalPendapatan = window.state.pembayaran.reduce((acc, curr) => acc + curr.jumlah, 0);
+
+            document.getElementById('stat-total-kamar').innerText = totalKamar;
+            document.getElementById('stat-kamar-terisi').innerText = kamarTerisi;
+            document.getElementById('stat-kamar-kosong').innerText = kamarKosong;
+            document.getElementById('stat-total-pendapatan').innerText = formatRupiah(totalPendapatan);
+
+            const pendingBody = document.getElementById('dashboard-pending-payment-body');
+            pendingBody.innerHTML = '';
+            
+            const pendingList = window.state.pembayaran.filter(p => p.kurang > 0 && p.statusLunas !== 'Lunas');
+            if (pendingList.length === 0) {
+                pendingBody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs italic">Semua penghuni lunas! Tidak ada kekurangan pembayaran.</td></tr>`;
+            } else {
+                pendingList.forEach(pay => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-amber-50/30 transition';
+                    tr.innerHTML = `
+                        <td class="p-3.5 font-bold text-slate-800">${pay.nama}</td>
+                        <td class="p-3.5 text-slate-700 font-semibold">Kamar ${pay.kamar}</td>
+                        <td class="p-3.5 text-slate-600">${formatRupiah(pay.totalTagihan)}</td>
+                        <td class="p-3.5 font-bold text-rose-600">${formatRupiah(pay.kurang)}</td>
+                        <td class="p-3.5 text-center">
+                            <button onclick="openModalPelunasan('${pay.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium shadow-sm transition flex items-center space-x-1.5 mx-auto">
+                                <i class="fa-solid fa-check-to-slot"></i>
+                                <span>Lunasi Sekarang</span>
+                            </button>
+                        </td>
+                    `;
+                    pendingBody.appendChild(tr);
+                });
+            }
+
+            const grid = document.getElementById('dashboard-room-grid');
+            grid.innerHTML = '';
+            window.state.kamar.forEach(k => {
+                const isTerisi = k.status === 'Terisi';
+                const occupant = window.state.penghuni.find(p => p.kamar === k.nomor);
+                
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${isTerisi ? 'bg-rose-50/50 border-rose-100 text-rose-900' : 'bg-emerald-50/50 border-emerald-100 text-emerald-900'} shadow-sm flex flex-col justify-between`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-bold text-base">Kamar ${k.nomor}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${isTerisi ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${k.status}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-1">${k.tipe}</p>
+                        <p class="text-xs font-semibold text-slate-700 mb-3">${formatRupiah(k.harga)}/bln</p>
+                    </div>
+                    <div class="text-xs pt-2 border-t border-slate-200/60">
+                        ${isTerisi && occupant ? `<span class="font-medium text-slate-800"><i class="fa-solid fa-user mr-1"></i>${occupant.nama}</span>` : '<span class="text-emerald-600 italic">Siap disewakan</span>'}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderKamar() {
+            const tbody = document.getElementById('table-kamar-body');
+            tbody.innerHTML = '';
+            if (window.state.kamar.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data kamar.</td></tr>`;
+                return;
+            }
+            window.state.kamar.forEach(k => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800">Kamar ${k.nomor}</td>
+                    <td class="p-4 text-slate-600">${k.tipe}</td>
+                    <td class="p-4 font-semibold text-slate-700">${formatRupiah(k.harga)}</td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${k.status === 'Terisi' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${k.status}</span></td>
+                    <td class="p-4 text-center space-x-2">
+                        <button onclick="editKamar('${k.id}')" class="text-blue-600 hover:text-blue-800 p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deleteKamar('${k.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPenghuni() {
+            const tbody = document.getElementById('table-penghuni-body');
+            
+            const searchInput = document.getElementById('search-penghuni');
+            const filterText = searchInput ? searchInput.value.toLowerCase() : '';
+            
+            tbody.innerHTML = '';
+            
+            const filteredPenghuni = window.state.penghuni.filter(p => {
+                return p.nama.toLowerCase().includes(filterText) ||
+                       p.kamar.toLowerCase().includes(filterText) ||
+                       p.ktp.toLowerCase().includes(filterText) ||
+                       p.hp.toLowerCase().includes(filterText);
+            });
+
+            if (filteredPenghuni.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">Tidak ada data penghuni yang cocok atau belum ada data.</td></tr>`;
+                return;
+            }
+            
+            filteredPenghuni.forEach(p => {
+                const roomObj = window.state.kamar.find(k => k.nomor === p.kamar);
+                const hargaPerBulan = roomObj ? roomObj.harga : 0;
+                const calc = calculateTotalWithDiscount(hargaPerBulan, p.durasi, p.opsiDiskon);
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800">Kamar ${p.kamar}</td>
+                    <td class="p-4 font-medium text-slate-800">${p.nama}</td>
+                    <td class="p-4 text-slate-600 text-xs">KTP: ${p.ktp}<br>HP: ${p.hp}</td>
+                    <td class="p-4 text-slate-600 text-xs">${p.wali}</td>
+                    <td class="p-4 text-xs">
+                        <span class="font-semibold text-slate-800">${p.durasi} Bulan</span> (${p.opsiDiskon === 'pakai' ? 'Diskon Aktif' : 'Tanpa Diskon'})<br>
+                        <span class="text-brand-700">${calc.diskonInfo}</span><br>
+                        <span class="text-slate-500 font-bold">Total: ${formatRupiah(calc.total)}</span>
+                    </td>
+                    <td class="p-4 text-xs text-slate-600">
+                        Masuk: ${p.tglMasuk}<br>Keluar: ${p.tglKeluar}
+                    </td>
+                    <td class="p-4 text-center space-x-2">
+                        <button onclick="editPenghuni('${p.id}')" class="text-blue-600 hover:text-blue-800 p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deletePenghuni('${p.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-right-from-bracket" title="Proses Keluar"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPembayaran() {
+            const tbody = document.getElementById('table-pembayaran-body');
+            
+            const searchInput = document.getElementById('search-pembayaran');
+            const filterText = searchInput ? searchInput.value.toLowerCase() : '';
+            
+            tbody.innerHTML = '';
+            
+            const filteredPembayaran = window.state.pembayaran.filter(pay => {
+                return pay.nama.toLowerCase().includes(filterText) ||
+                       pay.kamar.toLowerCase().includes(filterText) ||
+                       pay.statusLunas.toLowerCase().includes(filterText) ||
+                       pay.jenis.toLowerCase().includes(filterText);
+            });
+
+            if (filteredPembayaran.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Tidak ada riwayat pembayaran yang cocok atau belum ada data.</td></tr>`;
+                return;
+            }
+            
+            filteredPembayaran.forEach(pay => {
+                const isLunas = pay.statusLunas === 'Lunas';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 text-slate-600 text-xs">${pay.tgl}</td>
+                    <td class="p-4 font-medium text-slate-800">${pay.nama}</td>
+                    <td class="p-4 font-bold text-slate-800">Kamar ${pay.kamar}</td>
+                    <td class="p-4 text-xs"><span class="px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-700">${pay.jenis}</span></td>
+                    <td class="p-4 font-semibold text-emerald-600">${formatRupiah(pay.jumlah)}</td>
+                    <td class="p-4 font-semibold text-rose-600">${formatRupiah(pay.kurang)}</td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isLunas ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${pay.statusLunas}</span></td>
+                    <td class="p-4 text-center">
+                        <button onclick="deletePembayaran('${pay.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        
+        window.renderAll = renderAll;
+
+        function openModalKamar(id = null) {
+            document.getElementById('modal-kamar').classList.remove('hidden');
+            if (id) {
+                document.getElementById('modal-kamar-title').innerText = 'Edit Data Kamar';
+                const k = window.state.kamar.find(x => x.id === id);
+                document.getElementById('kamar-id').value = k.id;
+                document.getElementById('kamar-nomor').value = k.nomor;
+                document.getElementById('kamar-tipe').value = k.tipe;
+                document.getElementById('kamar-harga').value = k.harga;
+            } else {
+                document.getElementById('modal-kamar-title').innerText = 'Tambah Data Kamar';
+                document.getElementById('form-kamar').reset();
+                document.getElementById('kamar-id').value = '';
+            }
+        }
+
+        function closeModalKamar() {
+            document.getElementById('modal-kamar').classList.add('hidden');
+        }
+
+        function saveKamar(e) {
+            e.preventDefault();
+            const id = document.getElementById('kamar-id').value;
+            const nomor = document.getElementById('kamar-nomor').value;
+            const tipe = document.getElementById('kamar-tipe').value;
+            const harga = parseInt(document.getElementById('kamar-harga').value);
+
+            if (id) {
+                const k = window.state.kamar.find(x => x.id === id);
+                k.nomor = nomor;
+                k.tipe = tipe;
+                k.harga = harga;
+            } else {
+                window.state.kamar.push({
+                    id: 'k_' + Date.now(),
+                    nomor,
+                    tipe,
+                    harga,
+                    status: 'Kosong'
+                });
+            }
+            closeModalKamar();
+            renderAll();
+        }
+
+        function deleteKamar(id) {
+            const k = window.state.kamar.find(x => x.id === id);
+            if (k.status === 'Terisi') {
+                // Using alert here since it's an existing simple prompt in previous code, 
+                // but standard modal message box would be better.
+                // Keeping it for diff simplicity, usually prefer custom modal.
+                console.warn('Kamar sedang terisi penghuni. Tidak dapat dihapus.');
+                return;
+            }
+            if (confirm('Hapus kamar ini?')) {
+                window.state.kamar = window.state.kamar.filter(x => x.id !== id);
+                renderAll();
+            }
+        }
+
+        function populateRoomDropdown(selectedRoom = '') {
+            const select = document.getElementById('penghuni-kamar');
+            select.innerHTML = '';
+            const availableRooms = window.state.kamar.filter(k => k.status === 'Kosong' || k.nomor === selectedRoom);
+            if (availableRooms.length === 0) {
+                select.innerHTML = `<option value="">Semua kamar penuh!</option>`;
+                return;
+            }
+            availableRooms.forEach(k => {
+                const opt = document.createElement('option');
+                opt.value = k.nomor;
+                opt.innerText = `Kamar ${k.nomor} - ${k.tipe} (${formatRupiah(k.harga)}/bln)`;
+                if (k.nomor === selectedRoom) opt.selected = true;
+                select.appendChild(opt);
+            });
+            calculateDiscountPreview();
+        }
+
+        function calculateDiscountPreview() {
+            const kamarNo = document.getElementById('penghuni-kamar').value;
+            const durasi = document.getElementById('penghuni-durasi').value;
+            const opsiDiskon = document.getElementById('penghuni-opsi-diskon').value;
+            const roomObj = window.state.kamar.find(k => k.nomor === kamarNo);
+            const box = document.getElementById('discount-preview-box');
+
+            if (!roomObj) {
+                box.innerText = 'Pilih kamar terlebih dahulu.';
+                return;
+            }
+
+            const calc = calculateTotalWithDiscount(roomObj.harga, durasi, opsiDiskon);
+            box.innerHTML = `
+                <strong>Rincian Biaya Sewa:</strong><br>
+                Harga Normal (${durasi} bln): ${formatRupiah(calc.subtotal)}<br>
+                Opsi: <span class="text-brand-700 font-semibold">${calc.diskonInfo}</span><br>
+                <strong>Total Bersih Tagihan: ${formatRupiah(calc.total)}</strong>
+            `;
+            updateRencanaKeluar();
+        }
+
+        function updateRencanaKeluar() {
+            const tglMasukVal = document.getElementById('penghuni-tgl-masuk').value;
+            const durasi = parseInt(document.getElementById('penghuni-durasi').value);
+            if (!tglMasukVal) return;
+
+            let d = new Date(tglMasukVal);
+            d.setMonth(d.getMonth() + durasi);
+            document.getElementById('penghuni-tgl-keluar').value = d.toISOString().split('T')[0];
+        }
+
+        function openModalPenghuni(id = null) {
+            document.getElementById('modal-penghuni').classList.remove('hidden');
+            if (id) {
+                document.getElementById('modal-penghuni-title').innerText = 'Edit Data Penghuni';
+                const p = window.state.penghuni.find(x => x.id === id);
+                document.getElementById('penghuni-id').value = p.id;
+                document.getElementById('penghuni-nama').value = p.nama;
+                document.getElementById('penghuni-ktp').value = p.ktp;
+                document.getElementById('penghuni-hp').value = p.hp;
+                document.getElementById('penghuni-wali').value = p.wali;
+                document.getElementById('penghuni-durasi').value = p.durasi;
+                document.getElementById('penghuni-opsi-diskon').value = p.opsiDiskon || 'pakai';
+                document.getElementById('penghuni-tgl-masuk').value = p.tglMasuk;
+                document.getElementById('penghuni-tgl-keluar').value = p.tglKeluar;
+                populateRoomDropdown(p.kamar);
+            } else {
+                document.getElementById('modal-penghuni-title').innerText = 'Tambah Penghuni Masuk';
+                document.getElementById('form-penghuni').reset();
+                document.getElementById('penghuni-id').value = '';
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById('penghuni-tgl-masuk').value = today;
+                populateRoomDropdown();
+                updateRencanaKeluar();
+            }
+        }
+
+        function closeModalPenghuni() {
+            document.getElementById('modal-penghuni').classList.add('hidden');
+        }
+
+        function savePenghuni(e) {
+            e.preventDefault();
+            const id = document.getElementById('penghuni-id').value;
+            const nama = document.getElementById('penghuni-nama').value;
+            const ktp = document.getElementById('penghuni-ktp').value;
+            const hp = document.getElementById('penghuni-hp').value;
+            const wali = document.getElementById('penghuni-wali').value;
+            const kamarNo = document.getElementById('penghuni-kamar').value;
+            const durasi = document.getElementById('penghuni-durasi').value;
+            const opsiDiskon = document.getElementById('penghuni-opsi-diskon').value;
+            const tglMasuk = document.getElementById('penghuni-tgl-masuk').value;
+            const tglKeluar = document.getElementById('penghuni-tgl-keluar').value;
+
+            if (id) {
+                const oldP = window.state.penghuni.find(x => x.id === id);
+                if (oldP.kamar !== kamarNo) {
+                    const oldRoom = window.state.kamar.find(k => k.nomor === oldP.kamar);
+                    if (oldRoom) oldRoom.status = 'Kosong';
+                    const newRoom = window.state.kamar.find(k => k.nomor === kamarNo);
+                    if (newRoom) newRoom.status = 'Terisi';
+                }
+                oldP.nama = nama;
+                oldP.ktp = ktp;
+                oldP.hp = hp;
+                oldP.wali = wali;
+                oldP.kamar = kamarNo;
+                oldP.durasi = durasi;
+                oldP.opsiDiskon = opsiDiskon;
+                oldP.tglMasuk = tglMasuk;
+                oldP.tglKeluar = tglKeluar;
+            } else {
+                const newId = 'p_' + Date.now();
+                window.state.penghuni.push({
+                    id: newId,
+                    nama, ktp, hp, wali,
+                    kamar: kamarNo,
+                    durasi,
+                    opsiDiskon,
+                    tglMasuk,
+                    tglKeluar
+                });
+                const roomObj = window.state.kamar.find(k => k.nomor === kamarNo);
+                if (roomObj) roomObj.status = 'Terisi';
+            }
+
+            closeModalPenghuni();
+            renderAll();
+        }
+
+        function editPenghuni(id) { openModalPenghuni(id); }
+
+        function deletePenghuni(id) {
+            const p = window.state.penghuni.find(x => x.id === id);
+            if (confirm(`Proses Keluar untuk ${p.nama} dari Kamar ${p.kamar}? Kamar akan dikosongkan kembali.`)) {
+                const roomObj = window.state.kamar.find(k => k.nomor === p.kamar);
+                if (roomObj) roomObj.status = 'Kosong';
+
+                window.state.penghuni = window.state.penghuni.filter(x => x.id !== id);
+                renderAll();
+            }
+        }
+
+        function openModalPelunasan(paymentId) {
+            const pay = window.state.pembayaran.find(x => x.id === paymentId);
+            if (!pay) return;
+
+            switchTab('pembayaran');
+            openModalBayar();
+
+            setTimeout(() => {
+                const select = document.getElementById('bayar-penghuni');
+                select.value = pay.penghuniId;
+                
+                document.getElementById('bayar-total-tagihan').value = pay.kurang;
+                document.getElementById('bayar-jenis').value = 'Penuh';
+                document.getElementById('bayar-jumlah').value = pay.kurang;
+                toggleBayarJenis();
+            }, 100);
+        }
+
+        function openModalBayar() {
+            const select = document.getElementById('bayar-penghuni');
+            select.innerHTML = '';
+            if (window.state.penghuni.length === 0) {
+                select.innerHTML = `<option value="">Tidak ada penghuni aktif.</option>`;
+            } else {
+                window.state.penghuni.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.innerText = `${p.nama} (Kamar ${p.kamar})`;
+                    select.appendChild(opt);
+                });
+            }
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('bayar-tanggal').value = today;
+            document.getElementById('bayar-jenis').value = 'Penuh';
+            autoFillPaymentDetails();
+
+            document.getElementById('modal-bayar').classList.remove('hidden');
+        }
+
+        function closeModalBayar() {
+            document.getElementById('modal-bayar').classList.add('hidden');
+        }
+
+        function autoFillPaymentDetails() {
+            const penghuniId = document.getElementById('bayar-penghuni').value;
+            const p = window.state.penghuni.find(x => x.id === penghuniId);
+            if (p) {
+                const roomObj = window.state.kamar.find(k => k.nomor === p.kamar);
+                if (roomObj) {
+                    const calc = calculateTotalWithDiscount(roomObj.harga, p.durasi, p.opsiDiskon || 'pakai');
+                    document.getElementById('bayar-total-tagihan').value = calc.total;
+                    document.getElementById('bayar-jenis').value = 'Penuh';
+                    document.getElementById('bayar-jumlah').value = calc.total;
+                    toggleBayarJenis();
+                }
+            }
+        }
+
+        function toggleBayarJenis() {
+            const jenis = document.getElementById('bayar-jenis').value;
+            const total = parseInt(document.getElementById('bayar-total-tagihan').value) || 0;
+            const jumlahInput = document.getElementById('bayar-jumlah');
+
+            if (jenis === 'Penuh') {
+                jumlahInput.value = total;
+                jumlahInput.readOnly = true;
+                jumlahInput.classList.add('bg-slate-100', 'cursor-not-allowed');
+            } else {
+                jumlahInput.readOnly = false;
+                jumlahInput.classList.remove('bg-slate-100', 'cursor-not-allowed');
+                jumlahInput.value = Math.floor(total / 2); 
+            }
+            calculateRemainingPayment();
+        }
+
+        function calculateRemainingPayment() {
+            const total = parseInt(document.getElementById('bayar-total-tagihan').value) || 0;
+            const jumlah = parseInt(document.getElementById('bayar-jumlah').value) || 0;
+            const kurang = Math.max(0, total - jumlah);
+
+            document.getElementById('bayar-kurang').value = kurang;
+            const statusEl = document.getElementById('bayar-status-lunas');
+            if (kurang === 0) {
+                statusEl.value = 'Lunas';
+                statusEl.className = 'w-full px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-700';
+            } else {
+                statusEl.value = 'Belum Lunas';
+                statusEl.className = 'w-full px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-700';
+            }
+        }
+
+        function savePembayaran(e) {
+            e.preventDefault();
+            const penghuniId = document.getElementById('bayar-penghuni').value;
+            const p = window.state.penghuni.find(x => x.id === penghuniId);
+            const tgl = document.getElementById('bayar-tanggal').value;
+            const jenis = document.getElementById('bayar-jenis').value;
+            const totalTagihan = parseInt(document.getElementById('bayar-total-tagihan').value);
+            const jumlah = parseInt(document.getElementById('bayar-jumlah').value);
+            const kurang = parseInt(document.getElementById('bayar-kurang').value);
+            const statusLunas = document.getElementById('bayar-status-lunas').value;
+            const metode = document.getElementById('bayar-metode').value;
+
+            window.state.pembayaran.push({
+                id: 'pay_' + Date.now(),
+                tgl,
+                penghuniId,
+                nama: p ? p.nama : 'Unknown',
+                kamar: p ? p.kamar : '-',
+                jenis,
+                totalTagihan,
+                jumlah,
+                kurang,
+                statusLunas,
+                metode
+            });
+
+            closeModalBayar();
+            renderAll();
+        }
+
+        function deletePembayaran(id) {
+            if (confirm('Hapus data pembayaran ini?')) {
+                window.state.pembayaran = window.state.pembayaran.filter(x => x.id !== id);
+                renderAll();
+            }
+        }
+
+        function exportToExcel() {
+            const wb = XLSX.utils.book_new();
+
+            const wsKamarData = [
+                ["ID Kamar", "Nomor Kamar", "Tipe / Fasilitas", "Harga Sewa", "Status"],
+                ...window.state.kamar.map(k => [k.id, k.nomor, k.tipe, k.harga, k.status])
+            ];
+            const wsKamar = XLSX.utils.aoa_to_sheet(wsKamarData);
+            XLSX.utils.book_append_sheet(wb, wsKamar, "Data Kamar");
+
+            const wsPenghuniData = [
+                ["ID", "Nama Lengkap", "Nomor KTP", "Nomor HP/WA", "Kontak Wali", "Kamar", "Durasi (Bulan)", "Opsi Diskon", "Tanggal Masuk", "Tanggal Keluar"],
+                ...window.state.penghuni.map(p => [p.id, p.nama, p.ktp, p.hp, p.wali, p.kamar, p.durasi, p.opsiDiskon || 'pakai', p.tglMasuk, p.tglKeluar])
+            ];
+            const wsPenghuni = XLSX.utils.aoa_to_sheet(wsPenghuniData);
+            XLSX.utils.book_append_sheet(wb, wsPenghuni, "Data Penghuni");
+
+            const wsBayarData = [
+                ["ID Bayar", "Tanggal Bayar", "Nama Penghuni", "Nomor Kamar", "Jenis Bayar", "Total Tagihan", "Jumlah Disetor", "Kurang Bayar", "Status Lunas", "Metode Pembayaran"],
+                ...window.state.pembayaran.map(b => [b.id, b.tgl, b.nama, b.kamar, b.jenis, b.totalTagihan, b.jumlah, b.kurang, b.statusLunas, b.metode])
+            ];
+            const wsBayar = XLSX.utils.aoa_to_sheet(wsBayarData);
+            XLSX.utils.book_append_sheet(wb, wsBayar, "Data Pembayaran");
+
+            XLSX.writeFile(wb, "Laporan_Astara_Kos.xlsx");
+        }
+
+        // We delay rendering until login is successful.
+        // The data loading happens inside initApp().
+        window.onload = function() {
+            // Note: renderAll() is called after successful login and data load
+        };
+    </script>
+</body>
+</html>
